@@ -1,0 +1,61 @@
+#if canImport(IronSource)
+import Foundation
+import IronSource
+
+struct BidinfluenceLevelPlayServerParams {
+    let placementId: String?
+    let userId: String?
+    let imageInterstitial: Bool
+
+    static func from(_ adData: ISAdData) -> BidinfluenceLevelPlayServerParams {
+        let fields = stringFields(from: adData)
+        if fields.configuration["request_authority"] != nil
+            || fields.configuration["ssp_host"] != nil
+            || fields.configuration["stats_authority"] != nil
+            || fields.topLevel["request_authority"] != nil
+            || fields.topLevel["ssp_host"] != nil
+            || fields.topLevel["stats_authority"] != nil {
+            NSLog("BidinfluenceLevelPlay: request_authority / ssp_host / stats_authority are ignored; bidinfluence-sdk-ios keeps its built-in SSP endpoint.")
+        }
+        return BidinfluenceLevelPlayServerParams(
+            placementId: BidinfluenceLevelPlayPlacementParsing.placementId(
+                configuration: fields.configuration,
+                topLevel: fields.topLevel
+            ),
+            userId: BidinfluenceLevelPlayPlacementParsing.userId(
+                configuration: fields.configuration,
+                topLevel: fields.topLevel
+            ),
+            imageInterstitial: BidinfluenceLevelPlayPlacementParsing.wantsImageInterstitial(
+                configuration: fields.configuration,
+                topLevel: fields.topLevel
+            )
+        )
+    }
+
+    private static func stringFields(from adData: ISAdData) -> (configuration: [String: String], topLevel: [String: String]) {
+        let configuration = adData.value(forKey: "configuration") as? [String: Any] ?? [:]
+        var configStrings: [String: String] = [:]
+        for (key, value) in configuration {
+            if let string = value as? String {
+                configStrings[key] = string
+            }
+        }
+        var topLevel: [String: String] = [:]
+        for key in [
+            LevelPlayMediationBidinfluenceAdapterManifest.placementInstanceKey,
+            "userId", "user_id", "interstitial_format",
+            "request_authority", "ssp_host", "stats_authority"
+        ] {
+            if let string = adData.value(forKey: key) as? String {
+                topLevel[key] = string
+            }
+        }
+        return (configStrings, topLevel)
+    }
+}
+
+func bidinfluencePlacementId(from adData: ISAdData) -> String? {
+    BidinfluenceLevelPlayServerParams.from(adData).placementId
+}
+#endif
